@@ -1,0 +1,9 @@
+# 可选：配置任意 OpenAI 兼容 API；留空则自动启用零 Key 本地确定性状态机
+OPENAI_API_KEY=
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_FAST_MODEL=gpt-4o-mini
+
+# 公开部署限流保护
+GLASSME_RATE_LIMIT_PER_MIN=30
+GLASSME_MAX_TURNS_PER_SESSION=20
