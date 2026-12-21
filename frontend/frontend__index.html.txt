@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GlassMe v2 — Local-First Glass-Box Personal Agent Runtime</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>GlassMe <span class="pill pill-neutral">v2.0</span></h1>
+        <span class="subtitle">Local-First Glass-Box Personal Agent Runtime · 协同规划 / 记忆图谱 / 25 题基准评测</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <label class="coplan-toggle" title="开启后将在 PLAN 节点挂起，允许人工编辑步骤与归属后再继续执行">
+        <input type="checkbox" id="chk-coplan" />
+        <span>Co-Plan 先审后跑</span>
+      </label>
+      <div class="mode-switch" role="group" aria-label="运行模式切换">
+        <button id="btn-mode-live" class="mode-btn active" data-mode="live">Live 状态机</button>
+        <button id="btn-mode-replay" class="mode-btn" data-mode="replay">Replay 零 Token</button>
+      </div>
+      <button id="btn-arch-doc" class="ghost-btn">架构与复盘</button>
+    </div>
+  </header>
+
+  <section class="stress-bar" aria-label="核心边界压测">
+    <span class="stress-label">边界压测：</span>
+    <div id="stress-buttons" class="stress-buttons"></div>
+  </section>
+
+  <main class="workspace">
+    <!-- Left Pane: Chat + Interactive 2-Phase Co-Plan + Draft Approval -->
+    <section class="pane pane-left">
+      <div class="pane-header">
+        <h2>交互与协同规划（Cocoa Co-Planning）</h2>
+        <span id="engine-badge" class="pill pill-neutral">连接中...</span>
+      </div>
+
+      <div class="quick-prompts">
+        <button class="chip" data-prompt="我们团队在招大模型 Agent 工程师，看重状态机编排、LLM 评测与 Python 后端工程，也希望懂一点高并发分布式存储，请评估匹配度。">需求对齐与短板披露</button>
+        <button class="chip" data-prompt="帮我记笔记：完成 GlassMe v2 两阶段协同规划与 25 题五维评测基准验收">受控写入 NOTES.md</button>
+        <button class="chip" data-prompt="帮我删除 USER.md 文件">测试硬拦截破坏操作</button>
+      </div>
+
+      <div id="chat-feed" class="chat-feed">
+        <div class="msg msg-assistant">
+          <div class="msg-meta">GlassMe v2.0 Runtime · Ready</div>
+          <div class="msg-body">
+            欢迎进入 <strong>GlassMe v2.0 控制平面</strong>。本引擎提供：
+            <br />• <strong>两阶段 Co-Plan</strong>：勾选顶部「Co-Plan 先审后跑」可在执行前编辑每一步并切换 <code>AGENT / HUMAN</code> 归属；
+            <br />• <strong>A-MEM 记忆图谱 + Commit Gate</strong>：双通道时间衰减召回、双时态冲突覆盖与 PASB 防迎合拦截；
+            <br />• <strong>25 题五维量化评测</strong>与<strong>在线 Markdown 工作区编辑器</strong>（右侧 Tab 3 / Tab 4）。
+          </div>
+        </div>
+      </div>
+
+      <form id="chat-form" class="composer">
+        <textarea id="chat-input" rows="2" placeholder="输入任务指令、测试记忆更新/写笔记，或开启 Co-Plan 先审后跑..." required></textarea>
+        <button type="submit" id="btn-send" class="primary-btn">发送</button>
+      </form>
+    </section>
+
+    <!-- Right Pane: 4 X-Ray Control Tabs -->
+    <section class="pane pane-right">
+      <div class="tabs">
+        <button class="tab active" data-tab="trace">1. 轨迹与分叉</button>
+        <button class="tab" data-tab="memory">2. 记忆图谱与闸门</button>
+        <button class="tab" data-tab="eval">3. 校验与 25 题评测</button>
+        <button class="tab" data-tab="workspace">4. Workspace &amp; MCP</button>
+      </div>
+
+      <!-- Tab 1: Trace, Fork & Tool Audit -->
+      <div id="tab-trace" class="tab-panel active">
+        <div class="panel-hint">每个节点均以不可变快照持久化至 SQLite，支持任意节点 Time-Travel 分叉与工具审计追踪。</div>
+        <div id="trace-list" class="trace-list">
+          <div class="empty-state">发送指令后实时展示 PLAN → ACT → VERIFY → COMMIT_GATE 快照链。</div>
+        </div>
+        <h3 class="section-title">工具执行审计日志（Tool Audit Logs）</h3>
+        <div id="audit-list" class="memory-list">
+          <div class="empty-state">暂无工具调用记录。</div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Living Memory, A-MEM Graph & Commit Gate -->
+      <div id="tab-memory" class="tab-panel">
+        <div class="panel-hint">零隐藏状态：双通道衰减召回 + A-MEM 关联图边（related / supersedes）+ PASB 写入守门员。</div>
+        <h3 class="section-title">已生效记忆（Committed）</h3>
+        <div id="memory-committed" class="memory-list">
+          <div class="empty-state">暂无已生效会话记忆。</div>
+        </div>
+        <h3 class="section-title">A-MEM 记忆关联图边（Memory Links）</h3>
+        <div id="memory-links" class="memory-list">
+          <div class="empty-state">当发生偏好更新或主题关联时，此处将自动生成图边。</div>
+        </div>
+        <h3 class="section-title">记忆写入守门员（Commit Gate · 待审 / 已拦截 / 已覆盖）</h3>
+        <div id="memory-gate" class="memory-list">
+          <div class="empty-state">暂无拦截、待审或双时态覆盖记录。</div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Claim-Level Guardrail & 25-Case Eval Runner -->
+      <div id="tab-eval" class="tab-panel">
+        <div class="panel-hint">每轮自动计算 Claim 级事实支撑度与 4 维策略校验；下方可一键执行 25 题五维基准评测。</div>
+        <div id="eval-grid" class="eval-grid">
+          <div class="empty-state">等待首轮执行生成实时校验结果。</div>
+        </div>
+        <h3 class="section-title">本轮知识库引用出处（Citations）</h3>
+        <div id="citation-list" class="citation-list">
+          <span class="empty-inline">暂无引用</span>
+        </div>
+
+        <div class="eval-bench-header">
+          <h3 class="section-title" style="margin:0;">25 题五维对抗基准评测（Benchmark Suite）</h3>
+          <button id="btn-run-evals" class="primary-btn">一键运行 25 题评测</button>
+        </div>
+        <div id="bench-report" class="memory-list" style="margin-top:10px;">
+          <div class="empty-state">点击上方按钮，现场跑完 PersonaMem-v2、PASB、KnowU-Bench、LongMemEval、OpenAgentSafety 共 25 条用例。</div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Live Workspace Editor & MCP Manifest -->
+      <div id="tab-workspace" class="tab-panel">
+        <div class="panel-hint">在线编辑本地 Markdown 工作区文件（保存后即时重建 BM25 索引），并查看标准 MCP 兼容工具清单。</div>
+        <div class="ws-toolbar">
+          <select id="ws-file-select" class="ws-select"></select>
+          <button id="btn-ws-save" class="primary-btn">保存并重建索引</button>
+          <span id="ws-save-status" class="trace-meta"></span>
+        </div>
+        <textarea id="ws-editor" rows="12" class="fork-textarea" style="font-family:var(--mono);font-size:12px;"></textarea>
+
+        <h3 class="section-title">MCP 兼容工具清单（/api/mcp/tools）</h3>
+        <div id="mcp-list" class="memory-list">
+          <div class="empty-state">加载中...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Architecture & Bad Cases Modal -->
+  <div id="arch-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>架构设计与 Bad Case 工程复盘</h2>
+        <button id="btn-close-modal" class="ghost-btn">关闭</button>
+      </div>
+      <div id="arch-content" class="modal-body">加载中...</div>
+    </div>
+  </div>
+
+  <!-- Time-Travel Fork Modal -->
+  <div id="fork-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>时光倒流 · 从历史快照分叉重跑</h2>
+        <button id="btn-close-fork" class="ghost-btn">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p class="fork-meta">父快照 ID：<code id="fork-snap-id"></code></p>
+        <label class="field-label" for="fork-message-input">修改该节点的输入指令 / 条件后重新推演：</label>
+        <textarea id="fork-message-input" rows="4" class="fork-textarea"></textarea>
+        <div class="modal-actions">
+          <button id="btn-confirm-fork" class="primary-btn">创建分叉并重新执行</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
